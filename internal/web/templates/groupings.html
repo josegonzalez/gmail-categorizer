@@ -40,7 +40,7 @@
     {{range .Groupings}}
     <li class="grouping" data-row>
       <label class="check-target">
-        <input type="checkbox" name="address" value="{{.Address}}" aria-label="Select {{.Address}}" data-row-check>
+        <input type="checkbox" name="grouping" value="{{.ID}}" aria-label="Select {{.Address}}" data-row-check>
       </label>
       <div class="grouping-main">
         <a class="grouping-head" href="{{.URL}}" data-row-link>
@@ -51,7 +51,7 @@
           <span class="count">{{.Count}}</span>
           <span class="folder">{{.Folder}}</span>
         </a>
-        <ul class="subjects" tabindex="0" aria-label="Messages to {{.Address}}">
+        <ul class="subjects" tabindex="0" aria-label="Messages {{if .BySender}}from{{else}}to{{end}} {{.Address}}">
           {{range .Subjects}}
           <li><a href="{{.URL}}"><span class="subject">{{.Subject}}</span><span class="date">{{.Date}}</span></a></li>
           {{end}}

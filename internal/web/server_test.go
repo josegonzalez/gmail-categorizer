@@ -183,7 +183,7 @@ func TestGroupingPage_SortsWithoutChangingIndexOrder(t *testing.T) {
 func TestGroupingPage_GmailLink(t *testing.T) {
 	env := defaultEnv(t)
 
-	body := env.get(t, "/groupings/alerts@monitor.example").Body.String()
+	body := env.get(t, "/groupings/from:alerts@monitor.example").Body.String()
 
 	assert.Contains(t, body, "Grouped by sender")
 	assert.Contains(t, body, `href="https://mail.google.com/mail/?authuser=me%40example.com#search/from:alerts@monitor.example%20in:inbox"`)
@@ -295,7 +295,7 @@ func TestMessagePage_BodyError(t *testing.T) {
 func TestArchive_Single(t *testing.T) {
 	env := defaultEnv(t)
 
-	rec := env.post(t, "/archive", url.Values{"address": {"receipts@example.com"}})
+	rec := env.post(t, "/archive", url.Values{"grouping": {"receipts@example.com"}})
 	require.Equal(t, http.StatusSeeOther, rec.Code)
 	assert.Equal(t, "/", rec.Header().Get("Location"))
 
@@ -314,20 +314,20 @@ func TestArchive_Single(t *testing.T) {
 func TestArchive_BatchWithPartialFailure(t *testing.T) {
 	client := &mockClient{
 		messages:   testInbox(),
-		archiveErr: map[string]error{"automated/alerts": errors.New("quota exceeded")},
+		archiveErr: map[string]error{"automated/monitor": errors.New("quota exceeded")},
 	}
 	env := newTestEnv(t, client)
 
 	rec := env.post(t, "/archive", url.Values{
-		"address": {"notifications@example.com", "alerts@monitor.example", "notifications@example.com", "gone@example.com"},
-		"filter":  {"by-sender"},
+		"grouping": {"notifications@example.com", "from:alerts@monitor.example", "notifications@example.com", "gone@example.com"},
+		"filter":   {"by-sender"},
 	})
 	require.Equal(t, http.StatusSeeOther, rec.Code)
 	assert.Equal(t, "/?filter=by-sender", rec.Header().Get("Location"))
 
 	assert.ElementsMatch(t, []uint32{1, 2, 3}, client.archived["automated/notifications"], "duplicates are archived once")
 	assert.Nil(t, env.server.findGrouping("notifications@example.com"))
-	assert.NotNil(t, env.server.findGrouping("alerts@monitor.example"), "a failed grouping stays")
+	assert.NotNil(t, env.server.findGrouping("from:alerts@monitor.example"), "a failed grouping stays")
 
 	body := env.get(t, "/").Body.String()
 	assert.Contains(t, body, "Archived 1 grouping (3 messages) to automated/notifications")
@@ -444,7 +444,7 @@ func TestRequestsAreLogged(t *testing.T) {
 
 	env.get(t, "/?filter=by-sender")
 	env.get(t, "/groupings/nobody@example.com")
-	env.post(t, "/archive", url.Values{"address": {"receipts@example.com"}})
+	env.post(t, "/archive", url.Values{"grouping": {"receipts@example.com"}})
 
 	req := httptest.NewRequest(http.MethodPost, "/archive", strings.NewReader("address=notifications%40example.com"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -467,4 +467,40 @@ func TestStatusRecorder_DefaultsToOK(t *testing.T) {
 	rec.WriteHeader(http.StatusTeapot) // ignored after the first write
 	assert.Equal(t, http.StatusOK, rec.status)
 	assert.Equal(t, 2, rec.bytes)
+}
+
+func TestGrouping_SameAddressAsSenderAndRecipient(t *testing.T) {
+	env := newTestEnv(t, &mockClient{messages: []*imap.Message{
+		{UID: 1, Subject: "Sent to me", Date: testNow, From: addr("friend", "mail.example"), To: addr("me", "example.com")},
+		{UID: 2, Subject: "Note to self", Date: testNow.Add(-time.Hour), From: addr("me", "example.com"), To: addr("alerts", "example.com")},
+		{UID: 3, Subject: "Another note", Date: testNow.Add(-2 * time.Hour), From: addr("me", "example.com"), To: addr("alerts", "example.com")},
+	}})
+
+	index := env.get(t, "/").Body.String()
+	assert.Contains(t, index, `href="/groupings/me@example.com"`)
+	assert.Contains(t, index, `href="/groupings/from:me@example.com"`)
+	assert.Contains(t, index, `name="grouping" value="from:me@example.com" aria-label="Select me@example.com"`)
+	assert.Contains(t, index, `aria-label="Messages from me@example.com"`)
+
+	byRecipient := env.get(t, "/groupings/me@example.com").Body.String()
+	assert.Contains(t, byRecipient, "Sent to me")
+	assert.NotContains(t, byRecipient, "Note to self")
+
+	bySender := env.get(t, "/groupings/from:me@example.com?sort=subject-asc")
+	require.Equal(t, http.StatusOK, bySender.Code)
+	body := bySender.Body.String()
+	assert.Contains(t, body, "<h1>me@example.com</h1>")
+	assert.Contains(t, body, `data-address="me@example.com"`)
+	assert.Contains(t, body, "automated/example")
+	assert.NotContains(t, body, "Sent to me")
+	assert.Less(t, strings.Index(body, "Another note"), strings.Index(body, "Note to self"))
+
+	message := env.get(t, "/groupings/from:me@example.com/messages/2")
+	require.Equal(t, http.StatusOK, message.Code)
+	assert.Contains(t, message.Body.String(), `href="/groupings/from:me@example.com/messages/3"`)
+
+	env.post(t, "/archive", url.Values{"grouping": {"from:me@example.com", "from:gone@example.com"}})
+	assert.Equal(t, map[string][]uint32{"automated/example": {2, 3}}, env.client.archived)
+	assert.NotNil(t, env.server.findGrouping("me@example.com"), "the recipient grouping is untouched")
+	assert.Contains(t, env.get(t, "/").Body.String(), ">gone@example.com is no longer in the inbox.")
 }

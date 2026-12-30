@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -98,50 +99,113 @@ func TestTriager_LoadGroupings_EmptyInbox(t *testing.T) {
 }
 
 func TestTriager_LoadGroupings_GroupByFrom(t *testing.T) {
-	// In triage, groupByFrom prefixes are matched against FROM addresses
-	// If FROM starts with the prefix, grouping is by FROM address
-	messages := []*imap.Message{
-		{
-			UID:  1,
-			To:   []imap.Address{{Mailbox: "user", Host: "example.com"}},
-			From: []imap.Address{{Mailbox: "admin", Host: "company.com"}},
-		},
-		{
-			UID:  2,
-			To:   []imap.Address{{Mailbox: "user", Host: "example.com"}},
-			From: []imap.Address{{Mailbox: "admin", Host: "company.com"}},
-		},
-		{
-			UID:  3,
-			To:   []imap.Address{{Mailbox: "user", Host: "example.com"}},
-			From: []imap.Address{{Mailbox: "admin", Host: "other.com"}},
-		},
+	type want struct {
+		id, address, folder string
+		uids                []uint32
 	}
-
-	client := &mockClient{
-		FetchMessagesFunc: func(ctx context.Context, handler imap.MessageHandler, progress imap.ProgressCallback) error {
-			for _, msg := range messages {
-				if err := handler(msg); err != nil {
-					return err
-				}
-			}
+	parse := func(address string) []imap.Address {
+		if address == "" {
 			return nil
+		}
+		mailbox, host, _ := strings.Cut(address, "@")
+		return []imap.Address{{Mailbox: mailbox, Host: host}}
+	}
+
+	tests := []struct {
+		name  string
+		mail  [][2]string // sender and recipient; UIDs count from 1
+		wants []want
+	}{
+		{
+			name: "sent to a listed address",
+			mail: [][2]string{
+				{"alerts@monitor.com", "admin@you.com"},
+				{"alerts@monitor.com", "admin@you.com"},
+				{"alerts@monitor.derp.com", "admin@you.com"},
+			},
+			wants: []want{
+				{"from:alerts@monitor.com", "alerts@monitor.com", "automated/monitor", []uint32{1, 2}},
+				{"from:alerts@monitor.derp.com", "alerts@monitor.derp.com", "automated/derp", []uint32{3}},
+			},
+		},
+		{
+			name: "country code domain",
+			mail: [][2]string{{"alerts@monitor.co.uk", "admin@you.com"}},
+			wants: []want{
+				{"from:alerts@monitor.co.uk", "alerts@monitor.co.uk", "automated/monitor", []uint32{1}},
+			},
+		},
+		{
+			name: "sent from a listed address",
+			mail: [][2]string{{"admin@company.com", "you@you.com"}},
+			wants: []want{
+				{"from:admin@company.com", "admin@company.com", "automated/company", []uint32{1}},
+			},
+		},
+		{
+			name: "neither is listed",
+			mail: [][2]string{{"alerts@monitor.com", "shop@you.com"}},
+			wants: []want{
+				{"shop@you.com", "shop@you.com", "automated/shop", []uint32{1}},
+			},
+		},
+		{
+			name: "no sender",
+			mail: [][2]string{{"", "admin@you.com"}},
+			wants: []want{
+				{"admin@you.com", "admin@you.com", "automated/admin", []uint32{1}},
+			},
+		},
+		{
+			name: "one sender to two listed addresses",
+			mail: [][2]string{{"alerts@monitor.com", "admin@you.com"}, {"alerts@monitor.com", "hi@you.com"}},
+			wants: []want{
+				{"from:alerts@monitor.com", "alerts@monitor.com", "automated/monitor", []uint32{1, 2}},
+			},
+		},
+		{
+			name: "sender differs by case and plus tag",
+			mail: [][2]string{{"Alerts+1@Monitor.com", "Admin@you.com"}, {"alerts+2@monitor.com", "admin+x@you.com"}},
+			wants: []want{
+				// admin+x@ is matched after the tag is dropped.
+				{"from:alerts@monitor.com", "alerts@monitor.com", "automated/monitor", []uint32{1, 2}},
+			},
+		},
+		{
+			name: "same address as sender and recipient",
+			mail: [][2]string{{"me@you.com", "admin@you.com"}, {"friend@mail.com", "me@you.com"}},
+			wants: []want{
+				{"from:me@you.com", "me@you.com", "automated/you", []uint32{1}},
+				{"me@you.com", "me@you.com", "automated/me", []uint32{2}},
+			},
 		},
 	}
 
-	triager := NewTriager(client, []string{"admin@"})
-	groupings, err := triager.LoadGroupings(context.Background())
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := &mockClient{
+				FetchMessagesFunc: func(ctx context.Context, handler imap.MessageHandler, progress imap.ProgressCallback) error {
+					for i, m := range tt.mail {
+						if err := handler(&imap.Message{UID: uint32(i + 1), From: parse(m[0]), To: parse(m[1])}); err != nil {
+							return err
+						}
+					}
+					return nil
+				},
+			}
 
-	require.NoError(t, err)
-	require.Equal(t, 2, len(groupings))
+			groupings, err := NewTriager(client, []string{"admin@", "hi@"}).LoadGroupings(context.Background())
+			require.NoError(t, err)
 
-	// Grouped by FROM address since FROM starts with "admin@"
-	assert.Equal(t, 2, groupings[0].Count)
-	assert.Equal(t, "admin@company.com", groupings[0].Address)
-	assert.True(t, groupings[0].GroupedByFrom)
-	assert.Equal(t, 1, groupings[1].Count)
-	assert.Equal(t, "admin@other.com", groupings[1].Address)
-	assert.True(t, groupings[1].GroupedByFrom)
+			var got []want
+			for _, g := range groupings {
+				got = append(got, want{g.ID(), g.Address, g.DestinationFolder(), g.UIDs})
+				assert.Equal(t, strings.HasPrefix(g.ID(), "from:"), g.GroupedByFrom)
+				assert.Equal(t, g.Address, AddressFromID(g.ID()))
+			}
+			assert.Equal(t, tt.wants, got)
+		})
+	}
 }
 
 func TestTriager_LoadGroupings_Error(t *testing.T) {

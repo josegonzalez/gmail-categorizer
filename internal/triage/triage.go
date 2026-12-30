@@ -36,7 +36,7 @@ func NewTriager(client imap.Client, groupByFrom []string) Triager {
 // Each grouping keeps the envelopes it was built from in Messages, newest
 // first, so callers can list subjects without fetching again.
 func (t *triager) LoadGroupings(ctx context.Context) ([]*Grouping, error) {
-	// Group messages by recipient
+	// Group messages by recipient or sender, keyed by grouping ID
 	groupMap := make(map[string]*Grouping)
 
 	handler := func(msg *imap.Message) error {
@@ -45,13 +45,14 @@ func (t *triager) LoadGroupings(ctx context.Context) ([]*Grouping, error) {
 			return nil
 		}
 
-		if g, exists := groupMap[address]; exists {
+		id := groupingID(address, isGroupedByFrom)
+		if g, exists := groupMap[id]; exists {
 			g.Count++
 			g.UIDs = append(g.UIDs, msg.UID)
 			g.Messages = append(g.Messages, msg)
 			g.Subject = ""
 		} else {
-			groupMap[address] = &Grouping{
+			groupMap[id] = &Grouping{
 				Address:       address,
 				Count:         1,
 				Subject:       msg.Subject,
@@ -76,31 +77,35 @@ func (t *triager) LoadGroupings(ctx context.Context) ([]*Grouping, error) {
 	}
 
 	slices.SortFunc(groupings, func(a, b *Grouping) int {
-		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Address, b.Address))
+		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Address, b.Address), cmp.Compare(a.ID(), b.ID()))
 	})
 
 	return groupings, nil
 }
 
-// extractGroupingAddress determines the address to use for grouping.
-// Returns the address and whether it was grouped by the FROM field.
+// extractGroupingAddress determines the address to use for grouping, and
+// whether it is the sender's. Mail is grouped by sender when either the
+// recipient or the sender matches one of the group-by-from prefixes.
 func (t *triager) extractGroupingAddress(msg *imap.Message) (string, bool) {
-	// Check if sender should trigger group-by-from behavior
+	var from, to string
 	if len(msg.From) > 0 {
-		fromAddr := msg.From[0].String()
-		for _, prefix := range t.groupByFrom {
-			if mailaddr.HasPrefix(fromAddr, prefix) {
-				return fromAddr, true
-			}
-		}
+		from = mailaddr.Normalize(msg.From[0].String())
 	}
-
-	// Otherwise, use the To address
 	if len(msg.To) > 0 {
-		return mailaddr.Normalize(msg.To[0].String()), false
+		to = mailaddr.Normalize(msg.To[0].String())
 	}
 
-	return "", false
+	if from != "" && (t.isGroupedByFrom(to) || t.isGroupedByFrom(from)) {
+		return from, true
+	}
+	return to, false
+}
+
+// isGroupedByFrom reports whether address matches a group-by-from prefix.
+func (t *triager) isGroupedByFrom(address string) bool {
+	return slices.ContainsFunc(t.groupByFrom, func(prefix string) bool {
+		return mailaddr.HasPrefix(address, prefix)
+	})
 }
 
 // LoadMessages fetches full message details for a grouping.

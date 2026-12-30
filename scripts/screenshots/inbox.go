@@ -11,8 +11,8 @@ import (
 var sampleNow = time.Date(2026, 11, 20, 15, 0, 0, 0, time.UTC)
 
 // sampleGroup is mail from one sender to one address, newest first. Keep names
-// and subjects generic, and use only example.com and .example domains. Mail from
-// admin@ and hi@ senders is grouped by sender.
+// and subjects generic, and use only example.com and .example domains. Mail to
+// admin@ and hi@ is grouped by sender.
 type sampleGroup struct {
 	to       string
 	from     imap.Address
@@ -67,7 +67,7 @@ var sampleGroups = []sampleGroup{
 		"[project] Release v1.1.0",
 		"[project] Fix typo in readme (#8)",
 	}},
-	{"admin", sender("Example Monitor", "admin", "monitor.example"), []string{
+	{"admin", sender("Example Monitor", "alerts", "monitor.example"), []string{
 		"[Resolved] High response time",
 		"[Alert] High response time",
 		"[Resolved] Disk space low",
@@ -91,13 +91,13 @@ var sampleGroups = []sampleGroup{
 		"Your card was used online",
 		"Your settings were updated",
 	}},
-	{"hi", sender("Example Podcast", "hi", "podcast.example"), []string{
+	{"hi", sender("Example Podcast", "episodes", "podcast.example"), []string{
 		"New episode: Getting started",
 		"New episode: Listener questions",
 		"Thanks for subscribing",
 		"New episode: Year in review",
 	}},
-	{"contact", sender("Example Domains", "admin", "domains.example"), []string{
+	{"admin", sender("Example Domains", "renewals", "domains.example"), []string{
 		"Your domain renews soon",
 		"Confirm your contact details",
 		"Your domain was registered",

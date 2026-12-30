@@ -9,7 +9,8 @@ import (
 	"github.com/josegonzalez/gmail-categorizer/pkg/mailaddr"
 )
 
-// Grouping represents a collection of emails grouped by recipient address.
+// Grouping represents a collection of emails grouped by recipient or sender
+// address.
 type Grouping struct {
 	Address string
 	Count   int
@@ -18,12 +19,43 @@ type Grouping struct {
 	UIDs    []uint32
 	// Messages holds the envelope of every message in the grouping, newest
 	// first once LoadGroupings returns.
-	Messages      []*imap.Message
+	Messages []*imap.Message
+	// GroupedByFrom means Address is the sender's address rather than the
+	// recipient's.
 	GroupedByFrom bool
 }
 
-// DestinationFolder returns the archive folder path for this grouping.
+// senderIDPrefix marks the ID of a grouping made by sender.
+const senderIDPrefix = "from:"
+
+// ID identifies the grouping within an inbox. The address alone does not: the
+// same address can be a recipient in one grouping and the sender in another.
+func (g *Grouping) ID() string {
+	return groupingID(g.Address, g.GroupedByFrom)
+}
+
+func groupingID(address string, byFrom bool) string {
+	if byFrom {
+		return senderIDPrefix + address
+	}
+	return address
+}
+
+// AddressFromID returns the address in an ID made by Grouping.ID, for showing
+// to people.
+func AddressFromID(id string) string {
+	return strings.TrimPrefix(id, senderIDPrefix)
+}
+
+// DestinationFolder returns the archive folder path for this grouping: the
+// name of the sender's domain when grouped by sender, and otherwise the local
+// part of the recipient's address.
 func (g *Grouping) DestinationFolder() string {
+	if g.GroupedByFrom {
+		if name := mailaddr.DomainName(g.Address); name != "" {
+			return "automated/" + name
+		}
+	}
 	return "automated/" + mailaddr.LocalPart(g.Address)
 }
 

@@ -320,3 +320,22 @@ func TestDomain(t *testing.T) {
 		})
 	}
 }
+
+func TestDomainName(t *testing.T) {
+	tests := map[string]string{
+		"alerts@monitor.com":        "monitor",
+		"alerts@monitor.derp.com":   "derp",
+		"alerts@a.b.monitor.co.uk":  "monitor",
+		"Alerts@Mail.MONITOR.com":   "monitor",
+		"noreply@someone.github.io": "someone",
+		"noreply@github.io":         "github",
+		"root@localhost":            "localhost",
+		"alerts@monitor.com.":       "monitor",
+		"nodomain":                  "",
+		"trailing@":                 "",
+		"":                          "",
+	}
+	for addr, want := range tests {
+		assert.Equal(t, want, DomainName(addr), "%q", addr)
+	}
+}

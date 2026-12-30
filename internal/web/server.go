@@ -140,8 +140,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /refresh", s.locked(s.handleRefresh))
 	mux.HandleFunc("POST /archive", s.locked(s.handleArchive))
 	mux.HandleFunc("POST /theme", s.handleTheme)
-	mux.HandleFunc("GET /groupings/{address}", s.locked(s.handleGrouping))
-	mux.HandleFunc("GET /groupings/{address}/messages/{uid}", s.locked(s.handleMessage))
+	mux.HandleFunc("GET /groupings/{id}", s.locked(s.handleGrouping))
+	mux.HandleFunc("GET /groupings/{id}/messages/{uid}", s.locked(s.handleMessage))
 	// The catch-all below would otherwise answer other methods on the POST
 	// routes with a 404.
 	for _, path := range []string{"/refresh", "/archive", "/theme"} {
@@ -220,8 +220,9 @@ func (s *Server) handleGroupings(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		row := groupingRow{
+			ID:       g.ID(),
 			Address:  g.Address,
-			URL:      groupingURL(g.Address),
+			URL:      groupingURL(g.ID()),
 			Count:    g.Count,
 			Folder:   g.DestinationFolder(),
 			BySender: g.GroupedByFrom,
@@ -230,7 +231,7 @@ func (s *Server) handleGroupings(w http.ResponseWriter, r *http.Request) {
 			row.Subjects = append(row.Subjects, subjectRow{
 				Subject: subjectOrPlaceholder(msg.Subject),
 				Date:    triage.ShortDate(msg.Date, now),
-				URL:     messageURL(g.Address, msg.UID, triage.SortDateDesc),
+				URL:     messageURL(g.ID(), msg.UID, triage.SortDateDesc),
 			})
 		}
 		page.Groupings = append(page.Groupings, row)
@@ -261,15 +262,15 @@ func (s *Server) handleArchive(w http.ResponseWriter, r *http.Request) {
 	var targets []*triage.Grouping
 	var missing []string
 	seen := make(map[string]bool)
-	for _, address := range r.PostForm["address"] {
-		if seen[address] {
+	for _, id := range r.PostForm["grouping"] {
+		if seen[id] {
 			continue
 		}
-		seen[address] = true
-		if g := s.findGrouping(address); g != nil {
+		seen[id] = true
+		if g := s.findGrouping(id); g != nil {
 			targets = append(targets, g)
 		} else {
-			missing = append(missing, address)
+			missing = append(missing, triage.AddressFromID(id))
 		}
 	}
 
@@ -323,7 +324,7 @@ func (s *Server) handleGrouping(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	g := s.findGrouping(r.PathValue("address"))
+	g := s.findGrouping(r.PathValue("id"))
 	if g == nil {
 		s.renderError(w, r, http.StatusNotFound, "That grouping is not in the inbox. It may have been archived.")
 		return
@@ -337,13 +338,14 @@ func (s *Server) handleGrouping(w http.ResponseWriter, r *http.Request) {
 	now := s.opts.Now()
 	page := groupingPage{
 		layout:      s.layout(r, g.Address),
+		ID:          g.ID(),
 		Address:     g.Address,
 		Count:       g.Count,
 		Folder:      g.DestinationFolder(),
 		BySender:    g.GroupedByFrom,
 		GmailURL:    g.GmailSearchURL(s.opts.Username),
 		Sort:        mode.Key(),
-		NextSortURL: groupingURL(g.Address) + sortQuery(mode.Next()),
+		NextSortURL: groupingURL(g.ID()) + sortQuery(mode.Next()),
 		BackURL:     "/",
 	}
 	for _, m := range []triage.SortMode{triage.SortDateDesc, triage.SortDateAsc, triage.SortSubjectAsc, triage.SortSubjectDesc} {
@@ -354,7 +356,7 @@ func (s *Server) handleGrouping(w http.ResponseWriter, r *http.Request) {
 			From:    senderName(msg),
 			Subject: subjectOrPlaceholder(msg.Subject),
 			Date:    triage.ShortDate(msg.Date, now),
-			URL:     messageURL(g.Address, msg.UID, mode),
+			URL:     messageURL(g.ID(), msg.UID, mode),
 		})
 	}
 
@@ -367,7 +369,7 @@ func (s *Server) handleMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	g := s.findGrouping(r.PathValue("address"))
+	g := s.findGrouping(r.PathValue("id"))
 	uid, err := strconv.ParseUint(r.PathValue("uid"), 10, 32)
 	if g == nil || err != nil {
 		s.renderError(w, r, http.StatusNotFound, "That message is not in the inbox. It may have been archived.")
@@ -405,7 +407,7 @@ func (s *Server) handleMessage(w http.ResponseWriter, r *http.Request) {
 		From:     imap.FormatAddresses(msg.From),
 		To:       imap.FormatAddresses(msg.To),
 		Address:  g.Address,
-		BackURL:  groupingURL(g.Address) + sortQuery(mode),
+		BackURL:  groupingURL(g.ID()) + sortQuery(mode),
 		Position: idx + 1,
 		Total:    len(messages),
 	}
@@ -413,10 +415,10 @@ func (s *Server) handleMessage(w http.ResponseWriter, r *http.Request) {
 		page.Date = msg.Date.In(s.opts.Now().Location()).Format("Mon, Jan 2 2006, 3:04 PM")
 	}
 	if idx > 0 {
-		page.PrevURL = messageURL(g.Address, messages[idx-1].UID, mode)
+		page.PrevURL = messageURL(g.ID(), messages[idx-1].UID, mode)
 	}
 	if idx < len(messages)-1 {
-		page.NextURL = messageURL(g.Address, messages[idx+1].UID, mode)
+		page.NextURL = messageURL(g.ID(), messages[idx+1].UID, mode)
 	}
 	if strings.TrimSpace(body.Text) != "" {
 		page.Text = body.Text
@@ -433,10 +435,10 @@ func htmlPreviewDoc(body string) string {
 	return `<!doctype html><meta charset="utf-8"><base target="_blank">` + body
 }
 
-// findGrouping returns the cached grouping for address. The caller holds s.mu.
-func (s *Server) findGrouping(address string) *triage.Grouping {
+// findGrouping returns the cached grouping with the given ID. The caller holds s.mu.
+func (s *Server) findGrouping(id string) *triage.Grouping {
 	for _, g := range s.groupings {
-		if g.Address == address {
+		if g.ID() == id {
 			return g
 		}
 	}
@@ -538,12 +540,12 @@ func sortedMessages(g *triage.Grouping, mode triage.SortMode) []*imap.Message {
 	return messages
 }
 
-func groupingURL(address string) string {
-	return "/groupings/" + url.PathEscape(address)
+func groupingURL(id string) string {
+	return "/groupings/" + url.PathEscape(id)
 }
 
-func messageURL(address string, uid uint32, mode triage.SortMode) string {
-	return groupingURL(address) + "/messages/" + strconv.FormatUint(uint64(uid), 10) + sortQuery(mode)
+func messageURL(id string, uid uint32, mode triage.SortMode) string {
+	return groupingURL(id) + "/messages/" + strconv.FormatUint(uint64(uid), 10) + sortQuery(mode)
 }
 
 func sortQuery(mode triage.SortMode) string {
