@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/csv"
 	"encoding/json"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/josegonzalez/gmail-categorizer/internal/config"
+	"github.com/josegonzalez/gmail-categorizer/internal/imap"
 	"github.com/josegonzalez/gmail-categorizer/internal/stats"
 )
 
@@ -272,3 +274,66 @@ func TestFormatter_DoesNotModifyOriginal(t *testing.T) {
 	}
 }
 
+func TestFormatter_TiesAtLimitAreStable(t *testing.T) {
+	aggregate := func() *stats.Statistics {
+		aggregator := stats.NewAggregator([]string{"admin@", "hi@", "info@"})
+		from := []imap.Address{{Mailbox: "sender", Host: "test.com"}}
+		for _, mailbox := range []string{"a", "b", "c", "d", "admin", "hi", "info"} {
+			require.NoError(t, aggregator.Process(&imap.Message{
+				From: from,
+				To:   []imap.Address{{Mailbox: mailbox, Host: "example.com"}},
+			}))
+		}
+		s := aggregator.Results("INBOX")
+		s.ProcessedAt = time.Time{}
+		return s
+	}
+	tests := []struct {
+		sortBy, sortOrder string
+		want, dropped     []string
+	}{
+		{config.SortByCount, config.SortDesc, []string{"d@", "c@", "info@", "hi@"}, []string{"a@", "b@", "admin@"}},
+		{config.SortByCount, config.SortAsc, []string{"a@", "b@", "admin@", "hi@"}, []string{"c@", "d@", "info@"}},
+		{config.SortByAddress, config.SortDesc, []string{"d@", "c@", "info@", "hi@"}, []string{"a@", "b@", "admin@"}},
+		{config.SortByAddress, config.SortAsc, []string{"a@", "b@", "admin@", "hi@"}, []string{"c@", "d@", "info@"}},
+	}
+
+	for _, format := range []string{config.FormatTable, config.FormatJSON, config.FormatCSV} {
+		for _, tt := range tests {
+			t.Run(format+"/"+tt.sortBy+"/"+tt.sortOrder, func(t *testing.T) {
+				formatter, err := NewFormatter(format, Options{SortBy: tt.sortBy, SortOrder: tt.sortOrder, Limit: 2})
+				require.NoError(t, err)
+
+				// Aggregate again each time, because map order changes.
+				var first string
+				for i := range 30 {
+					var buf bytes.Buffer
+					require.NoError(t, formatter.Format(&buf, aggregate()))
+					if i == 0 {
+						first = buf.String()
+					}
+					require.Equal(t, first, buf.String())
+				}
+
+				position := -1
+				for _, mailbox := range tt.want {
+					next := addressIndex(first, mailbox+"example.com")
+					assert.Greater(t, next, position, "%s should be listed next", mailbox)
+					position = next
+				}
+				for _, mailbox := range tt.dropped {
+					assert.Negative(t, addressIndex(first, mailbox+"example.com"), "%s is past the limit", mailbox)
+				}
+			})
+		}
+	}
+}
+
+// addressIndex returns where address appears in s as a whole address, or -1.
+func addressIndex(s, address string) int {
+	loc := regexp.MustCompile(`\b` + regexp.QuoteMeta(address)).FindStringIndex(s)
+	if loc == nil {
+		return -1
+	}
+	return loc[0]
+}

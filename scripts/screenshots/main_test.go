@@ -23,15 +23,6 @@ func TestShotsRender(t *testing.T) {
 	}
 }
 
-func TestSampleGroupsHaveDistinctSizes(t *testing.T) {
-	seen := make(map[int]string)
-	for _, group := range sampleGroups {
-		size := len(group.subjects)
-		assert.NotContains(t, seen, size, "%s is the same size as %s", group.from.Name, seen[size])
-		seen[size] = group.from.Name
-	}
-}
-
 func TestSampleMessagesUseReservedDomains(t *testing.T) {
 	for _, msg := range sampleMessages() {
 		for _, address := range append(msg.From, msg.To...) {

@@ -563,3 +563,36 @@ func TestArchiveBatch_Empty(t *testing.T) {
 	triager := NewTriager(&mockClient{}, []string{})
 	assert.Empty(t, ArchiveBatch(context.Background(), triager, nil, nil))
 }
+
+func TestTriager_LoadGroupings_TiesByAddress(t *testing.T) {
+	var messages []*imap.Message
+	for i, mailbox := range []string{"d", "b", "busy", "a", "busy", "c"} {
+		messages = append(messages, &imap.Message{
+			UID: uint32(i + 1),
+			To:  []imap.Address{{Mailbox: mailbox, Host: "example.com"}},
+		})
+	}
+	client := &mockClient{
+		FetchMessagesFunc: func(ctx context.Context, handler imap.MessageHandler, progress imap.ProgressCallback) error {
+			for _, msg := range messages {
+				if err := handler(msg); err != nil {
+					return err
+				}
+			}
+			return nil
+		},
+	}
+	triager := NewTriager(client, nil)
+
+	// Repeat, because map order changes from one load to the next.
+	for range 50 {
+		groupings, err := triager.LoadGroupings(context.Background())
+		require.NoError(t, err)
+
+		var addresses []string
+		for _, g := range groupings {
+			addresses = append(addresses, g.Address)
+		}
+		require.Equal(t, []string{"busy@example.com", "a@example.com", "b@example.com", "c@example.com", "d@example.com"}, addresses)
+	}
+}

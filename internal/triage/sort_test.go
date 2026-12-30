@@ -101,3 +101,33 @@ func TestSortMode_Next(t *testing.T) {
 	assert.Equal(t, SortSubjectDesc, SortSubjectAsc.Next())
 	assert.Equal(t, SortDateDesc, SortSubjectDesc.Next())
 }
+
+func TestSortMessages_TiesDoNotDependOnPreviousOrder(t *testing.T) {
+	day := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	messages := []*imap.Message{
+		{UID: 1, Subject: "Report", Date: day},
+		{UID: 2, Subject: "report", Date: day.Add(time.Hour)},
+		{UID: 3, Subject: "Report", Date: day.Add(time.Hour)},
+		{UID: 4, Subject: "Alert", Date: day.Add(time.Hour)},
+	}
+	want := map[SortMode][]uint32{
+		SortDateDesc:    {4, 3, 2, 1},
+		SortDateAsc:     {1, 2, 3, 4},
+		SortSubjectAsc:  {4, 3, 2, 1},
+		SortSubjectDesc: {3, 2, 1, 4},
+	}
+
+	// Sort from every other mode's order, as the TUI does when cycling.
+	for mode, uids := range want {
+		for previous := range want {
+			SortMessages(messages, previous)
+			SortMessages(messages, mode)
+
+			got := make([]uint32, len(messages))
+			for i, msg := range messages {
+				got[i] = msg.UID
+			}
+			assert.Equal(t, uids, got, "%s after %s", mode.Key(), previous.Key())
+		}
+	}
+}

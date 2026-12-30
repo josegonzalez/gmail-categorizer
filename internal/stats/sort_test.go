@@ -1,169 +1,68 @@
 package stats
 
 import (
+	"math/rand/v2"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 )
 
-func TestSortByInt(t *testing.T) {
-	type item struct {
-		name  string
-		value int
-	}
-
-	tests := []struct {
-		name     string
-		items    []item
-		desc     bool
-		expected []int
-	}{
-		{
-			name: "ascending order",
-			items: []item{
-				{name: "c", value: 30},
-				{name: "a", value: 10},
-				{name: "b", value: 20},
-			},
-			desc:     false,
-			expected: []int{10, 20, 30},
-		},
-		{
-			name: "descending order",
-			items: []item{
-				{name: "a", value: 10},
-				{name: "c", value: 30},
-				{name: "b", value: 20},
-			},
-			desc:     true,
-			expected: []int{30, 20, 10},
-		},
-		{
-			name:     "empty slice",
-			items:    []item{},
-			desc:     false,
-			expected: []int{},
-		},
-		{
-			name: "single item",
-			items: []item{
-				{name: "a", value: 42},
-			},
-			desc:     true,
-			expected: []int{42},
-		},
-		{
-			name: "equal values",
-			items: []item{
-				{name: "a", value: 5},
-				{name: "b", value: 5},
-				{name: "c", value: 5},
-			},
-			desc:     false,
-			expected: []int{5, 5, 5},
-		},
-		{
-			name: "negative values descending",
-			items: []item{
-				{name: "a", value: -10},
-				{name: "b", value: 0},
-				{name: "c", value: 10},
-			},
-			desc:     true,
-			expected: []int{10, 0, -10},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			SortByInt(tt.items, func(i item) int { return i.value }, tt.desc)
-
-			result := make([]int, len(tt.items))
-			for i, item := range tt.items {
-				result[i] = item.value
-			}
-			assert.Equal(t, tt.expected, result)
-		})
+// assertSorts checks that sort puts every shuffle of want into want's order.
+func assertSorts[T any](t *testing.T, want []T, sort func([]T)) {
+	t.Helper()
+	for range 50 {
+		got := slices.Clone(want)
+		rand.Shuffle(len(got), func(i, j int) { got[i], got[j] = got[j], got[i] })
+		sort(got)
+		if !assert.Equal(t, want, got) {
+			return
+		}
 	}
 }
 
-func TestSortByString(t *testing.T) {
-	type item struct {
-		name  string
-		value int
-	}
+// assertSortsBothWays checks want in ascending order and its exact reverse in
+// descending order.
+func assertSortsBothWays[T any](t *testing.T, want []T, sort func([]T, bool)) {
+	t.Helper()
+	assertSorts(t, want, func(items []T) { sort(items, false) })
+	reversed := slices.Clone(want)
+	slices.Reverse(reversed)
+	assertSorts(t, reversed, func(items []T) { sort(items, true) })
+}
 
-	tests := []struct {
-		name     string
-		items    []item
-		desc     bool
-		expected []string
-	}{
-		{
-			name: "ascending order",
-			items: []item{
-				{name: "charlie", value: 3},
-				{name: "alice", value: 1},
-				{name: "bob", value: 2},
-			},
-			desc:     false,
-			expected: []string{"alice", "bob", "charlie"},
-		},
-		{
-			name: "descending order",
-			items: []item{
-				{name: "alice", value: 1},
-				{name: "charlie", value: 3},
-				{name: "bob", value: 2},
-			},
-			desc:     true,
-			expected: []string{"charlie", "bob", "alice"},
-		},
-		{
-			name:     "empty slice",
-			items:    []item{},
-			desc:     false,
-			expected: []string{},
-		},
-		{
-			name: "single item",
-			items: []item{
-				{name: "solo", value: 1},
-			},
-			desc:     true,
-			expected: []string{"solo"},
-		},
-		{
-			name: "equal strings",
-			items: []item{
-				{name: "same", value: 1},
-				{name: "same", value: 2},
-				{name: "same", value: 3},
-			},
-			desc:     false,
-			expected: []string{"same", "same", "same"},
-		},
-		{
-			name: "case sensitive sorting",
-			items: []item{
-				{name: "Zebra", value: 1},
-				{name: "apple", value: 2},
-				{name: "Apple", value: 3},
-			},
-			desc:     false,
-			expected: []string{"Apple", "Zebra", "apple"},
-		},
-	}
+func TestSortByCount_TiesByAddress(t *testing.T) {
+	assertSortsBothWays(t, []AddressStat{
+		{Address: "z@example.com", Count: 1},
+		{Address: "a@example.com", Count: 5},
+		{Address: "b@example.com", Count: 5},
+		{Address: "c@example.com", Count: 5},
+		{Address: "a2@example.com", Count: 9},
+	}, SortByCount)
+}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			SortByString(tt.items, func(i item) string { return i.name }, tt.desc)
+func TestSortSpecialByCount_TiesBySenderThenRecipient(t *testing.T) {
+	assertSortsBothWays(t, []SpecialAddressStat{
+		{FromAddress: "z@x.example", ToAddress: "admin@example.com", Count: 1},
+		{FromAddress: "a@x.example", ToAddress: "admin@example.com", Count: 5},
+		{FromAddress: "a@x.example", ToAddress: "hi@example.com", Count: 5},
+		{FromAddress: "b@x.example", ToAddress: "admin@example.com", Count: 5},
+	}, SortSpecialByCount)
+}
 
-			result := make([]string, len(tt.items))
-			for i, item := range tt.items {
-				result[i] = item.name
-			}
-			assert.Equal(t, tt.expected, result)
-		})
-	}
+func TestSortSpecialByFrom_TiesByRecipient(t *testing.T) {
+	assertSortsBothWays(t, []SpecialAddressStat{
+		{FromAddress: "a@x.example", ToAddress: "admin@example.com", Count: 1},
+		{FromAddress: "a@x.example", ToAddress: "email@example.com", Count: 9},
+		{FromAddress: "a@x.example", ToAddress: "hi@example.com", Count: 5},
+		{FromAddress: "b@x.example", ToAddress: "admin@example.com", Count: 5},
+	}, SortSpecialByFrom)
+}
+
+func TestSort_EmptyAndSingle(t *testing.T) {
+	SortByCount(nil, true)
+
+	single := []AddressStat{{Address: "a@example.com", Count: 1}}
+	SortByCount(single, true)
+	assert.Equal(t, []AddressStat{{Address: "a@example.com", Count: 1}}, single)
 }
