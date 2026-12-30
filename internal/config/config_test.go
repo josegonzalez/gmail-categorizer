@@ -1,9 +1,11 @@
 package config
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
@@ -109,6 +111,36 @@ func TestLoad_MissingConfigFile(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Nil(t, cfg)
+}
+
+func TestWriteYAML_RoundTrip(t *testing.T) {
+	want := Config{
+		IMAP: IMAPConfig{
+			Server:   "imap.example.com",
+			Port:     1993,
+			Username: "you@example.com",
+			Password: "secret123",
+			Timeout:  30 * time.Second,
+			Mailbox:  "[Gmail]/All Mail",
+		},
+		Output:  OutputConfig{Format: FormatCSV, SortBy: SortByAddress, SortOrder: SortAsc, Limit: 5},
+		Special: SpecialConfig{GroupByFrom: []string{"support@"}},
+		Web:     WebConfig{Listen: "127.0.0.1:9000"},
+	}
+
+	var buf bytes.Buffer
+	require.NoError(t, WriteYAML(&buf, &want))
+	assert.Contains(t, buf.String(), "timeout: 30s")
+	assert.NotContains(t, buf.String(), "password")
+	assert.NotContains(t, buf.String(), "secret123")
+
+	path := filepath.Join(t.TempDir(), "gmail-categorizer.yaml")
+	require.NoError(t, os.WriteFile(path, buf.Bytes(), 0600))
+	got, err := Load(viper.New(), path)
+	require.NoError(t, err)
+
+	want.IMAP.Password = ""
+	assert.Equal(t, &want, got)
 }
 
 func TestConfig_Validate(t *testing.T) {

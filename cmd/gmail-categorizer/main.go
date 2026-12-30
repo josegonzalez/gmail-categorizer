@@ -33,13 +33,14 @@ func main() {
 	}
 
 	// Persistent flags
-	rootCmd.PersistentFlags().StringVarP(&cfgFile, "config", "c", "", "config file (default: $HOME/gmail-stats.yaml)")
+	rootCmd.PersistentFlags().StringVarP(&cfgFile, "config", "c", "", "config file (default: $HOME/gmail-categorizer.yaml)")
 
 	// Add subcommands
 	rootCmd.AddCommand(newStatsCmd())
 	rootCmd.AddCommand(newTriageCmd())
 	rootCmd.AddCommand(newMailboxesCmd())
 	rootCmd.AddCommand(newWebCmd())
+	rootCmd.AddCommand(newConfigCmd())
 
 	if err := rootCmd.Execute(); err != nil {
 		os.Exit(1)

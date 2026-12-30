@@ -3,50 +3,52 @@ package config
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/spf13/viper"
+	"go.yaml.in/yaml/v3"
 	"golang.org/x/term"
 )
 
 // Config holds all application configuration.
 type Config struct {
-	IMAP    IMAPConfig    `mapstructure:"imap"`
-	Output  OutputConfig  `mapstructure:"output"`
-	Special SpecialConfig `mapstructure:"special"`
-	Web     WebConfig     `mapstructure:"web"`
+	IMAP    IMAPConfig    `mapstructure:"imap" yaml:"imap"`
+	Output  OutputConfig  `mapstructure:"output" yaml:"output"`
+	Special SpecialConfig `mapstructure:"special" yaml:"special"`
+	Web     WebConfig     `mapstructure:"web" yaml:"web"`
 }
 
 // IMAPConfig contains IMAP connection settings.
 type IMAPConfig struct {
-	Server   string        `mapstructure:"server"`
-	Port     int           `mapstructure:"port"`
-	Username string        `mapstructure:"username"`
-	Password string        `mapstructure:"password"`
-	Timeout  time.Duration `mapstructure:"timeout"`
-	Mailbox  string        `mapstructure:"mailbox"`
+	Server   string        `mapstructure:"server" yaml:"server"`
+	Port     int           `mapstructure:"port" yaml:"port"`
+	Username string        `mapstructure:"username" yaml:"username,omitempty"`
+	Password string        `mapstructure:"password" yaml:"-"`
+	Timeout  time.Duration `mapstructure:"timeout" yaml:"timeout"`
+	Mailbox  string        `mapstructure:"mailbox" yaml:"mailbox"`
 }
 
 // OutputConfig controls output formatting.
 type OutputConfig struct {
-	Format    string `mapstructure:"format"`
-	SortBy    string `mapstructure:"sort_by"`
-	SortOrder string `mapstructure:"sort_order"`
-	Limit     int    `mapstructure:"limit"`
+	Format    string `mapstructure:"format" yaml:"format"`
+	SortBy    string `mapstructure:"sort_by" yaml:"sort_by"`
+	SortOrder string `mapstructure:"sort_order" yaml:"sort_order"`
+	Limit     int    `mapstructure:"limit" yaml:"limit"`
 }
 
 // SpecialConfig defines addresses that receive special handling.
 type SpecialConfig struct {
-	GroupByFrom []string `mapstructure:"group_by_from"`
+	GroupByFrom []string `mapstructure:"group_by_from" yaml:"group_by_from"`
 }
 
 // WebConfig controls the web UI server.
 type WebConfig struct {
 	// Listen is the address the web UI listens on, as host:port.
-	Listen string `mapstructure:"listen"`
+	Listen string `mapstructure:"listen" yaml:"listen"`
 }
 
 // DefaultWebListen is the default web UI address. It is loopback only because
@@ -160,6 +162,19 @@ func ReadPasswordFromStdin() (string, error) {
 	return string(password), nil
 }
 
+// WriteYAML writes cfg to w as a YAML config file. The password is never written.
+func WriteYAML(w io.Writer, cfg *Config) error {
+	encoder := yaml.NewEncoder(w)
+	encoder.SetIndent(2)
+	if err := encoder.Encode(cfg); err != nil {
+		return fmt.Errorf("writing config: %w", err)
+	}
+	if err := encoder.Close(); err != nil {
+		return fmt.Errorf("writing config: %w", err)
+	}
+	return nil
+}
+
 // Validate checks the configuration for required fields and valid values.
 func (c *Config) Validate() error {
 	if c.IMAP.Username == "" {
@@ -170,28 +185,33 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("password is required (set via --password, GMAIL_STATS_IMAP_PASSWORD, stdin, or config file)")
 	}
 
+	return c.Output.Validate()
+}
+
+// Validate checks that the output settings have valid values.
+func (o *OutputConfig) Validate() error {
 	// Validate output format
-	switch c.Output.Format {
+	switch o.Format {
 	case FormatTable, FormatJSON, FormatCSV:
 		// valid
 	default:
-		return fmt.Errorf("invalid output format %q (must be table, json, or csv)", c.Output.Format)
+		return fmt.Errorf("invalid output format %q (must be table, json, or csv)", o.Format)
 	}
 
 	// Validate sort field
-	switch c.Output.SortBy {
+	switch o.SortBy {
 	case SortByCount, SortByAddress:
 		// valid
 	default:
-		return fmt.Errorf("invalid sort field %q (must be count or address)", c.Output.SortBy)
+		return fmt.Errorf("invalid sort field %q (must be count or address)", o.SortBy)
 	}
 
 	// Validate sort order
-	switch c.Output.SortOrder {
+	switch o.SortOrder {
 	case SortAsc, SortDesc:
 		// valid
 	default:
-		return fmt.Errorf("invalid sort order %q (must be asc or desc)", c.Output.SortOrder)
+		return fmt.Errorf("invalid sort order %q (must be asc or desc)", o.SortOrder)
 	}
 
 	return nil
