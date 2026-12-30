@@ -128,7 +128,9 @@ func Load(v *viper.Viper, configPath string) (*Config, error) {
 		// Add search paths
 		if home, err := os.UserHomeDir(); err == nil {
 			v.AddConfigPath(home)
-			v.AddConfigPath(filepath.Join(home, ".config"))
+		}
+		if dir := userConfigDir(); dir != "" {
+			v.AddConfigPath(dir)
 		}
 		v.AddConfigPath(".")
 	}
@@ -149,6 +151,21 @@ func Load(v *viper.Viper, configPath string) (*Config, error) {
 	}
 
 	return &cfg, nil
+}
+
+// userConfigDir returns $XDG_CONFIG_HOME, or ~/.config when it is unset or not an
+// absolute path, which the XDG spec says to ignore. It returns an empty string
+// if neither is available. os.UserConfigDir is not used because it ignores
+// XDG_CONFIG_HOME on macOS.
+func userConfigDir() string {
+	if dir := os.Getenv("XDG_CONFIG_HOME"); filepath.IsAbs(dir) {
+		return dir
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".config")
 }
 
 // ReadPasswordFromStdin securely reads a password from terminal input.

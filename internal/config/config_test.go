@@ -105,6 +105,46 @@ web:
 	assert.Equal(t, "127.0.0.1:3000", cfg.Web.Listen)
 }
 
+func TestLoad_SearchPaths(t *testing.T) {
+	tests := []struct {
+		name  string
+		xdg   string // joined to the temp dir unless raw is set
+		raw   bool
+		files []string
+		want  string
+	}{
+		{name: "xdg config home", xdg: "xdg", files: []string{"xdg", "home/.config"}, want: "xdg"},
+		{name: "unset falls back to .config", files: []string{"xdg", "home/.config"}, want: "home/.config"},
+		{name: "relative path is ignored", xdg: "xdg", raw: true, files: []string{"xdg", "home/.config"}, want: "home/.config"},
+		{name: "home comes first", xdg: "xdg", files: []string{"home", "xdg"}, want: "home"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root := t.TempDir()
+			t.Setenv("HOME", filepath.Join(root, "home"))
+			t.Setenv("USERPROFILE", filepath.Join(root, "home"))
+
+			xdg := tt.xdg
+			if xdg != "" && !tt.raw {
+				xdg = filepath.Join(root, xdg)
+			}
+			t.Setenv("XDG_CONFIG_HOME", xdg)
+
+			for _, dir := range tt.files {
+				path := filepath.Join(root, dir)
+				require.NoError(t, os.MkdirAll(path, 0755))
+				content := "imap:\n  mailbox: " + dir + "\n"
+				require.NoError(t, os.WriteFile(filepath.Join(path, "gmail-categorizer.yaml"), []byte(content), 0600))
+			}
+
+			cfg, err := Load(viper.New(), "")
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, cfg.IMAP.Mailbox)
+		})
+	}
+}
+
 func TestLoad_MissingConfigFile(t *testing.T) {
 	v := viper.New()
 	cfg, err := Load(v, "/nonexistent/path/config.yaml")

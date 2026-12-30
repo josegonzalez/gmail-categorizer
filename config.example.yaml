@@ -1,5 +1,6 @@
 # Gmail Categorizer Configuration
-# Copy to ~/gmail-categorizer.yaml or ./gmail-categorizer.yaml
+# Copy to ~/gmail-categorizer.yaml, $XDG_CONFIG_HOME/gmail-categorizer.yaml
+# (default: ~/.config/gmail-categorizer.yaml) or ./gmail-categorizer.yaml
 
 imap:
   # Gmail IMAP server (default: imap.gmail.com)
