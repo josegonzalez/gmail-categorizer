@@ -274,7 +274,6 @@ func TestFormatter_DoesNotModifyOriginal(t *testing.T) {
 	}
 }
 
-
 func TestFormatter_TiesAtLimitAreStable(t *testing.T) {
 	aggregate := func() *stats.Statistics {
 		aggregator := stats.NewAggregator([]string{"admin@", "hi@", "info@"})
