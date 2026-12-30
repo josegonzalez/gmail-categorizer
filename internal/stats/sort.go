@@ -1,23 +1,15 @@
 package stats
 
-import "sort"
+import "slices"
 
-// SortByInt sorts a slice by an integer field extracted via the given function.
-func SortByInt[T any](items []T, extract func(T) int, desc bool) {
-	sort.Slice(items, func(i, j int) bool {
+// sortItems sorts items by compare, reversed when desc is set. The items come
+// from maps, which have no fixed order, so compare must never treat two
+// different items as equal or their order would change from run to run.
+func sortItems[T any](items []T, compare func(a, b T) int, desc bool) {
+	slices.SortFunc(items, func(a, b T) int {
 		if desc {
-			return extract(items[i]) > extract(items[j])
+			return compare(b, a)
 		}
-		return extract(items[i]) < extract(items[j])
-	})
-}
-
-// SortByString sorts a slice by a string field extracted via the given function.
-func SortByString[T any](items []T, extract func(T) string, desc bool) {
-	sort.Slice(items, func(i, j int) bool {
-		if desc {
-			return extract(items[i]) > extract(items[j])
-		}
-		return extract(items[i]) < extract(items[j])
+		return compare(a, b)
 	})
 }

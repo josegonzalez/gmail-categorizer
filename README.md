@@ -62,6 +62,8 @@ gmail-categorizer stats -u your-email@gmail.com -f json
 gmail-categorizer stats -u your-email@gmail.com -f csv > stats.csv
 ```
 
+Rows tied on count are ordered by address, and rows in the by-sender list by sender and then recipient, both following `--sort-order`. The same inbox always gives the same rows, including with `--limit`.
+
 ### Triage Command
 
 Interactive TUI for batch email management:
@@ -75,7 +77,7 @@ gmail-categorizer triage -u your-email@gmail.com --keychain
 ```
 
 The triage interface allows you to:
-- View emails grouped by recipient address, with each grouping's destination folder
+- View emails grouped by recipient address, largest first and then by address, with each grouping's destination folder
 - Preview the subjects of the highlighted grouping without opening it
 - Browse subject lines within each group, and open a message to read its body
 - Open a grouping's search in Gmail
@@ -94,7 +96,7 @@ Groupings view keys:
 | `f` | Show all groupings, or only those grouped by sender |
 | `q` | Quit |
 
-In the messages view, `enter` opens the highlighted message, `s` cycles the sort order, `a` archives the grouping and `esc` goes back. In the message view, `↑`/`↓`/`pgup`/`pgdn` scroll the body, `a` archives the grouping and `esc` goes back to the messages. Message bodies are fetched without marking them as read; HTML-only messages are shown as plain text.
+In the messages view, `enter` opens the highlighted message, `s` cycles the sort order (messages with the same subject are newest first), `a` archives the grouping and `esc` goes back. In the message view, `↑`/`↓`/`pgup`/`pgdn` scroll the body, `a` archives the grouping and `esc` goes back to the messages. Message bodies are fetched without marking them as read; HTML-only messages are shown as plain text.
 
 When archiving, emails are moved to `automated/<local_part>` folders based on the grouping address. For example, emails grouped under `notifications@example.com` are archived to the `automated/notifications` folder.
 

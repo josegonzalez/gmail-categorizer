@@ -12,8 +12,7 @@ var sampleNow = time.Date(2026, 11, 20, 15, 0, 0, 0, time.UTC)
 
 // sampleGroup is mail from one sender to one address, newest first. Keep names
 // and subjects generic, and use only example.com and .example domains. Mail from
-// admin@ and hi@ senders is grouped by sender. Give every grouping a different
-// number of messages, because groupings of equal size have no fixed order.
+// admin@ and hi@ senders is grouped by sender.
 type sampleGroup struct {
 	to       string
 	from     imap.Address

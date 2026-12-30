@@ -1,6 +1,7 @@
 package stats
 
 import (
+	"cmp"
 	"strings"
 	"time"
 
@@ -122,22 +123,36 @@ func (a *aggregatorImpl) Reset() {
 	a.totalMessages = 0
 }
 
-// SortByCount sorts address statistics by count in the specified order.
+// SortByCount sorts address statistics by count, then address.
 func SortByCount(stats []AddressStat, desc bool) {
-	SortByInt(stats, func(s AddressStat) int { return s.Count }, desc)
+	sortItems(stats, func(a, b AddressStat) int {
+		return cmp.Or(cmp.Compare(a.Count, b.Count), cmp.Compare(a.Address, b.Address))
+	}, desc)
 }
 
 // SortByAddress sorts address statistics alphabetically.
 func SortByAddress(stats []AddressStat, desc bool) {
-	SortByString(stats, func(s AddressStat) string { return s.Address }, desc)
+	sortItems(stats, func(a, b AddressStat) int {
+		return cmp.Compare(a.Address, b.Address)
+	}, desc)
 }
 
-// SortSpecialByCount sorts special address statistics by count.
+// SortSpecialByCount sorts special address statistics by count, then sender
+// and recipient address.
 func SortSpecialByCount(stats []SpecialAddressStat, desc bool) {
-	SortByInt(stats, func(s SpecialAddressStat) int { return s.Count }, desc)
+	sortItems(stats, func(a, b SpecialAddressStat) int {
+		return cmp.Or(cmp.Compare(a.Count, b.Count), compareSpecialAddresses(a, b))
+	}, desc)
 }
 
-// SortSpecialByFrom sorts special address statistics by sender address.
+// SortSpecialByFrom sorts special address statistics by sender address, then
+// recipient address.
 func SortSpecialByFrom(stats []SpecialAddressStat, desc bool) {
-	SortByString(stats, func(s SpecialAddressStat) string { return s.FromAddress }, desc)
+	sortItems(stats, compareSpecialAddresses, desc)
+}
+
+// compareSpecialAddresses orders by sender, then recipient. Together they
+// identify an entry, so no two entries are equal.
+func compareSpecialAddresses(a, b SpecialAddressStat) int {
+	return cmp.Or(cmp.Compare(a.FromAddress, b.FromAddress), cmp.Compare(a.ToAddress, b.ToAddress))
 }

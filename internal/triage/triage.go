@@ -1,9 +1,10 @@
 package triage
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 
 	"github.com/josegonzalez/gmail-categorizer/internal/imap"
 	"github.com/josegonzalez/gmail-categorizer/pkg/mailaddr"
@@ -66,15 +67,16 @@ func (t *triager) LoadGroupings(ctx context.Context) ([]*Grouping, error) {
 		return nil, fmt.Errorf("fetching messages: %w", err)
 	}
 
-	// Convert map to slice and sort by count
+	// Convert map to slice and sort by count, then address: the map has no
+	// fixed order, so ties would otherwise move around between loads.
 	groupings := make([]*Grouping, 0, len(groupMap))
 	for _, g := range groupMap {
 		SortMessages(g.Messages, SortDateDesc)
 		groupings = append(groupings, g)
 	}
 
-	sort.Slice(groupings, func(i, j int) bool {
-		return groupings[i].Count > groupings[j].Count
+	slices.SortFunc(groupings, func(a, b *Grouping) int {
+		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Address, b.Address))
 	})
 
 	return groupings, nil
