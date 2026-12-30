@@ -49,7 +49,6 @@ func main() {
 
 // Stats command variables
 var (
-	statsUseKeychain    bool
 	statsDeleteKeychain bool
 )
 
@@ -67,7 +66,7 @@ func newStatsCmd() *cobra.Command {
 	cmd.Flags().StringP("mailbox", "m", "INBOX", "Mailbox to analyze")
 
 	// Keychain flags
-	cmd.Flags().BoolVarP(&statsUseKeychain, "keychain", "k", false, "Use OS keychain to store/retrieve password")
+	cmd.Flags().BoolP("keychain", "k", false, "Use OS keychain to store/retrieve password")
 	cmd.Flags().BoolVar(&statsDeleteKeychain, "delete-keychain", false, "Delete stored password from keychain and exit")
 
 	// Output flags
@@ -81,7 +80,6 @@ func newStatsCmd() *cobra.Command {
 
 // Triage command variables
 var (
-	triageUseKeychain    bool
 	triageDeleteKeychain bool
 )
 
@@ -98,16 +96,11 @@ func newTriageCmd() *cobra.Command {
 	cmd.Flags().StringP("password", "p", "", "Gmail app password (prefer stdin or env var)")
 
 	// Keychain flags
-	cmd.Flags().BoolVarP(&triageUseKeychain, "keychain", "k", false, "Use OS keychain to store/retrieve password")
+	cmd.Flags().BoolP("keychain", "k", false, "Use OS keychain to store/retrieve password")
 	cmd.Flags().BoolVar(&triageDeleteKeychain, "delete-keychain", false, "Delete stored password from keychain and exit")
 
 	return cmd
 }
-
-// Mailboxes command variables
-var (
-	mailboxesUseKeychain bool
-)
 
 func newMailboxesCmd() *cobra.Command {
 	cmd := &cobra.Command{
@@ -122,7 +115,7 @@ func newMailboxesCmd() *cobra.Command {
 	cmd.Flags().StringP("password", "p", "", "Gmail app password (prefer stdin or env var)")
 
 	// Keychain flags
-	cmd.Flags().BoolVarP(&mailboxesUseKeychain, "keychain", "k", false, "Use OS keychain to store/retrieve password")
+	cmd.Flags().BoolP("keychain", "k", false, "Use OS keychain to store/retrieve password")
 
 	return cmd
 }
@@ -138,7 +131,7 @@ func runMailboxes(cmd *cobra.Command, args []string) error {
 	}
 
 	// Handle password retrieval with keychain support
-	if err := resolvePassword(cfg, mailboxesUseKeychain); err != nil {
+	if err := resolvePassword(cfg, cfg.IMAP.Keychain); err != nil {
 		return err
 	}
 
@@ -177,6 +170,7 @@ func runMailboxes(cmd *cobra.Command, args []string) error {
 func bindIMAPFlags(cmd *cobra.Command) {
 	v.BindPFlag("imap.username", cmd.Flags().Lookup("username"))
 	v.BindPFlag("imap.password", cmd.Flags().Lookup("password"))
+	v.BindPFlag("imap.keychain", cmd.Flags().Lookup("keychain"))
 }
 
 // connectAndLogin creates an IMAP client, connects to the server, and authenticates.
@@ -265,7 +259,7 @@ func runTriage(cmd *cobra.Command, args []string) error {
 	}
 
 	// Handle password retrieval with keychain support
-	if err := resolvePassword(cfg, triageUseKeychain); err != nil {
+	if err := resolvePassword(cfg, cfg.IMAP.Keychain); err != nil {
 		return err
 	}
 
@@ -326,7 +320,7 @@ func runStats(cmd *cobra.Command, args []string) error {
 	}
 
 	// Handle password retrieval with keychain support
-	if err := resolvePassword(cfg, statsUseKeychain); err != nil {
+	if err := resolvePassword(cfg, cfg.IMAP.Keychain); err != nil {
 		return err
 	}
 

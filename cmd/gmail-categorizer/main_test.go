@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 
+	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -72,6 +75,47 @@ func TestResolvePassword_AlreadySet(t *testing.T) {
 	err := resolvePassword(cfg, false)
 	require.NoError(t, err)
 	assert.Equal(t, "existing-password", cfg.IMAP.Password)
+}
+
+func TestKeychainSetting(t *testing.T) {
+	commands := map[string]func() *cobra.Command{
+		"stats":     newStatsCmd,
+		"triage":    newTriageCmd,
+		"web":       newWebCmd,
+		"mailboxes": newMailboxesCmd,
+	}
+	tests := []struct {
+		name   string
+		config string
+		args   []string
+		want   bool
+	}{
+		{name: "off by default", config: "imap: {}", want: false},
+		{name: "config file", config: "imap: {keychain: true}", want: true},
+		{name: "flag", config: "imap: {}", args: []string{"-k"}, want: true},
+		{name: "flag overrides config file", config: "imap: {keychain: true}", args: []string{"--keychain=false"}, want: false},
+	}
+
+	original := v
+	t.Cleanup(func() { v = original })
+
+	for name, newCmd := range commands {
+		for _, tt := range tests {
+			t.Run(name+"/"+tt.name, func(t *testing.T) {
+				path := filepath.Join(t.TempDir(), "config.yaml")
+				require.NoError(t, os.WriteFile(path, []byte(tt.config), 0600))
+
+				v = viper.New()
+				cmd := newCmd()
+				require.NoError(t, cmd.ParseFlags(tt.args))
+				bindIMAPFlags(cmd)
+
+				cfg, err := config.Load(v, path)
+				require.NoError(t, err)
+				assert.Equal(t, tt.want, cfg.IMAP.Keychain)
+			})
+		}
+	}
 }
 
 func TestHandleDeleteKeychain_EmptyUsername(t *testing.T) {
