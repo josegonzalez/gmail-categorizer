@@ -40,7 +40,7 @@ make build
 
 ## Usage
 
-The CLI has four subcommands: `stats`, `triage`, `web`, and `mailboxes`.
+The CLI has five subcommands: `stats`, `triage`, `web`, `mailboxes`, and `config`.
 
 ### Stats Command
 
@@ -55,7 +55,7 @@ export GMAIL_CATEGORIZER_IMAP_PASSWORD="your-app-password"
 gmail-categorizer stats -u your-email@gmail.com
 
 # With config file
-gmail-categorizer stats -c ~/.gmail-categorizer.yaml
+gmail-categorizer stats -c ~/gmail-categorizer.yaml
 
 # Different output formats
 gmail-categorizer stats -u your-email@gmail.com -f json
@@ -157,6 +157,16 @@ List all available mailboxes/labels:
 gmail-categorizer mailboxes -u your-email@gmail.com -k
 ```
 
+### Config Generate Command
+
+Print a config file built from flags:
+
+```bash
+gmail-categorizer config generate -u your-email@gmail.com --mailbox "[Gmail]/All Mail" --limit 20 > ~/gmail-categorizer.yaml
+```
+
+The output is always YAML and contains every setting, using the default for any flag not given. `--format` sets the `output.format` value in the file, which `stats` uses. Environment variables and any existing config file are ignored, and the password is never included.
+
 ### Keychain Storage
 
 Store your password securely in the OS keychain to avoid entering it each time:
@@ -226,6 +236,21 @@ Mailboxes command flags:
   -k, --keychain            use OS keychain to store/retrieve password
 ```
 
+Config generate command flags:
+```
+  -u, --username string         Gmail username/email address
+  -m, --mailbox string          mailbox to analyze (default "INBOX")
+      --server string           IMAP server (default "imap.gmail.com")
+      --port int                IMAP port (default 993)
+      --timeout duration        how long to wait for the IMAP server (default 30s)
+  -f, --format string           value for output.format, used by stats: table, json, csv (default "table")
+  -l, --limit int               limit number of results (0 = unlimited)
+      --sort-by string          sort by: count, address (default "count")
+      --sort-order string       sort order: asc, desc (default "desc")
+      --group-by-from strings   addresses to group by sender, replaces the defaults (default [admin@,hi@,email@])
+      --listen string           address the web UI listens on (default "127.0.0.1:8080")
+```
+
 ## Configuration
 
 Configuration can be provided via:
@@ -246,7 +271,7 @@ export GMAIL_CATEGORIZER_WEB_LISTEN="127.0.0.1:8080"
 
 ### Config File
 
-Create `~/.gmail-categorizer.yaml` or `./gmail-categorizer.yaml`:
+Create `~/gmail-categorizer.yaml` or `./gmail-categorizer.yaml`, either by hand or with [`config generate`](#config-generate-command):
 
 ```yaml
 imap:
