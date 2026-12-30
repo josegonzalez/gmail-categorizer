@@ -139,18 +139,19 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /{$}", s.locked(s.handleGroupings))
 	mux.HandleFunc("POST /refresh", s.locked(s.handleRefresh))
 	mux.HandleFunc("POST /archive", s.locked(s.handleArchive))
+	mux.HandleFunc("POST /theme", s.handleTheme)
 	mux.HandleFunc("GET /groupings/{address}", s.locked(s.handleGrouping))
 	mux.HandleFunc("GET /groupings/{address}/messages/{uid}", s.locked(s.handleMessage))
 	// The catch-all below would otherwise answer other methods on the POST
 	// routes with a 404.
-	for _, path := range []string{"/refresh", "/archive"} {
+	for _, path := range []string{"/refresh", "/archive", "/theme"} {
 		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Allow", http.MethodPost)
-			s.renderError(w, http.StatusMethodNotAllowed, "This page only accepts form submissions.")
+			s.renderError(w, r, http.StatusMethodNotAllowed, "This page only accepts form submissions.")
 		})
 	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		s.renderError(w, http.StatusNotFound, "Page not found.")
+		s.renderError(w, r, http.StatusNotFound, "Page not found.")
 	})
 
 	// Logging is outermost so rejected cross-origin requests are logged too.
@@ -186,7 +187,7 @@ const (
 
 func (s *Server) handleGroupings(w http.ResponseWriter, r *http.Request) {
 	if err := s.ensure(r.Context()); err != nil {
-		s.serverError(w, err)
+		s.serverError(w, r, err)
 		return
 	}
 
@@ -196,7 +197,7 @@ func (s *Server) handleGroupings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	page := groupingsPage{
-		layout:       s.layout("Inbox"),
+		layout:       s.layout(r, "Inbox"),
 		Filter:       filter,
 		AllURL:       "/",
 		BySenderURL:  "/?filter=" + filterBySender,
@@ -241,7 +242,7 @@ func (s *Server) handleGroupings(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleRefresh(w http.ResponseWriter, r *http.Request) {
 	if err := s.reload(r.Context()); err != nil {
-		s.serverError(w, err)
+		s.serverError(w, r, err)
 		return
 	}
 	http.Redirect(w, r, "/"+filterQuery(r.FormValue("filter")), http.StatusSeeOther)
@@ -249,11 +250,11 @@ func (s *Server) handleRefresh(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleArchive(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
-		s.renderError(w, http.StatusBadRequest, "Could not read the archive request.")
+		s.renderError(w, r, http.StatusBadRequest, "Could not read the archive request.")
 		return
 	}
 	if err := s.ensure(r.Context()); err != nil {
-		s.serverError(w, err)
+		s.serverError(w, r, err)
 		return
 	}
 
@@ -318,24 +319,24 @@ func (s *Server) handleArchive(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleGrouping(w http.ResponseWriter, r *http.Request) {
 	if err := s.ensure(r.Context()); err != nil {
-		s.serverError(w, err)
+		s.serverError(w, r, err)
 		return
 	}
 
 	g := s.findGrouping(r.PathValue("address"))
 	if g == nil {
-		s.renderError(w, http.StatusNotFound, "That grouping is not in the inbox. It may have been archived.")
+		s.renderError(w, r, http.StatusNotFound, "That grouping is not in the inbox. It may have been archived.")
 		return
 	}
 	if err := s.session.Triager().LoadMessages(r.Context(), g); err != nil {
-		s.serverError(w, err)
+		s.serverError(w, r, err)
 		return
 	}
 
 	mode := triage.ParseSortMode(r.URL.Query().Get("sort"))
 	now := s.opts.Now()
 	page := groupingPage{
-		layout:      s.layout(g.Address),
+		layout:      s.layout(r, g.Address),
 		Address:     g.Address,
 		Count:       g.Count,
 		Folder:      g.DestinationFolder(),
@@ -362,18 +363,18 @@ func (s *Server) handleGrouping(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleMessage(w http.ResponseWriter, r *http.Request) {
 	if err := s.ensure(r.Context()); err != nil {
-		s.serverError(w, err)
+		s.serverError(w, r, err)
 		return
 	}
 
 	g := s.findGrouping(r.PathValue("address"))
 	uid, err := strconv.ParseUint(r.PathValue("uid"), 10, 32)
 	if g == nil || err != nil {
-		s.renderError(w, http.StatusNotFound, "That message is not in the inbox. It may have been archived.")
+		s.renderError(w, r, http.StatusNotFound, "That message is not in the inbox. It may have been archived.")
 		return
 	}
 	if err := s.session.Triager().LoadMessages(r.Context(), g); err != nil {
-		s.serverError(w, err)
+		s.serverError(w, r, err)
 		return
 	}
 
@@ -387,19 +388,19 @@ func (s *Server) handleMessage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if idx < 0 {
-		s.renderError(w, http.StatusNotFound, "That message is not in the inbox. It may have been archived.")
+		s.renderError(w, r, http.StatusNotFound, "That message is not in the inbox. It may have been archived.")
 		return
 	}
 	msg := messages[idx]
 
 	body, err := s.session.Triager().LoadMessageBody(r.Context(), g, msg.UID)
 	if err != nil {
-		s.serverError(w, err)
+		s.serverError(w, r, err)
 		return
 	}
 
 	page := messagePage{
-		layout:   s.layout(subjectOrPlaceholder(msg.Subject)),
+		layout:   s.layout(r, subjectOrPlaceholder(msg.Subject)),
 		Subject:  subjectOrPlaceholder(msg.Subject),
 		From:     imap.FormatAddresses(msg.From),
 		To:       imap.FormatAddresses(msg.To),
@@ -486,8 +487,15 @@ func (s *Server) takeFlash() *flashView {
 	return v
 }
 
-func (s *Server) layout(title string) layout {
-	return layout{Title: title, Username: s.opts.Username}
+func (s *Server) layout(r *http.Request, title string) layout {
+	theme := requestTheme(r)
+	return layout{
+		Title:      title,
+		Username:   s.opts.Username,
+		Theme:      theme,
+		NextTheme:  nextTheme(theme),
+		ReturnPath: returnPath(r),
+	}
 }
 
 // render executes a page template, buffering so a template error does not
@@ -504,21 +512,21 @@ func (s *Server) render(w http.ResponseWriter, status int, page string, data any
 	_, _ = w.Write([]byte(buf.String()))
 }
 
-func (s *Server) renderError(w http.ResponseWriter, status int, message string) {
+func (s *Server) renderError(w http.ResponseWriter, r *http.Request, status int, message string) {
 	s.render(w, status, "error", errorPage{
-		layout:  s.layout(http.StatusText(status)),
+		layout:  s.layout(r, http.StatusText(status)),
 		Status:  status,
 		Message: message,
 	})
 }
 
-func (s *Server) serverError(w http.ResponseWriter, err error) {
+func (s *Server) serverError(w http.ResponseWriter, r *http.Request, err error) {
 	s.opts.Logger.Printf("request failed: %v", err)
 	status := http.StatusBadGateway
 	if errors.Is(err, context.Canceled) {
 		status = http.StatusServiceUnavailable
 	}
-	s.renderError(w, status, "The mail server request failed: "+err.Error())
+	s.renderError(w, r, status, "The mail server request failed: "+err.Error())
 }
 
 // sortedMessages returns the grouping's messages in mode order without

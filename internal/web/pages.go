@@ -4,6 +4,11 @@ package web
 type layout struct {
 	Title    string
 	Username string
+	// Theme is the current theme, and NextTheme the one the toggle picks.
+	Theme     string
+	NextTheme string
+	// ReturnPath is the page the theme form comes back to.
+	ReturnPath string
 }
 
 // groupingsPage is the inbox index.

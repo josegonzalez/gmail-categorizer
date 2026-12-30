@@ -115,6 +115,7 @@ Then open `http://127.0.0.1:8080`. The web UI lets you:
 - Open a grouping to sort its messages, open it as a Gmail search, or archive it
 - Read a message, stepping through the grouping with previous and next
 - Select several groupings and archive them together
+- Switch between light and dark mode
 
 <table>
   <tr>
@@ -137,9 +138,18 @@ Then open `http://127.0.0.1:8080`. The web UI lets you:
       <sub>Groupings list on a phone</sub>
     </td>
   </tr>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <img src=".github/assets/screenshots/groupings-dark.png" alt="Groupings list in dark mode"><br>
+      <sub>Groupings list in dark mode</sub>
+    </td>
+    <td></td>
+  </tr>
 </table>
 
 Keyboard shortcuts: `j`/`k` move (next and previous on a message), `x` selects, `o` or `enter` opens, `e` archives, `f` toggles the filter, `s` cycles the sort and `u` goes back. Every archive asks for confirmation first. On a phone, the subject lists are hidden and the archive button moves to the bottom of the screen while groupings are selected.
+
+The page follows your system's light or dark setting. The button next to Refresh steps through system, light and dark, and the choice is remembered in a cookie for a year. HTML messages are always shown on a white background. The colors need a browser that supports the CSS `light-dark()` function, which the major browsers have had since mid-2024.
 
 While an archive runs, a bar across the top of the page fills as messages are moved, with a line showing how many messages and which grouping are left. Large groupings are moved in chunks so the bar keeps moving. If an archive fails part way, the messages already moved stay archived and the rest stay in the grouping. Without JavaScript, the archive still works and the page waits until it is done.
 
@@ -356,7 +366,12 @@ make fmt
 
 # Run all checks
 make all
+
+# Regenerate the web UI screenshots in this README
+make screenshots
 ```
+
+`make screenshots` needs Chrome installed. It serves the web UI over the made-up inbox in `scripts/screenshots/inbox.go`, so it does not connect to a mail account. Run it after changing how the web UI looks. Fonts and form controls come from the operating system, so the images differ slightly between platforms; the committed ones are made on macOS.
 
 ## License
 

@@ -1,6 +1,6 @@
 // Progressive enhancement for gmail-categorizer's web UI. Every page works
-// without this file: it adds selection state, archive confirmation and
-// keyboard shortcuts.
+// without this file: it adds selection state, archive confirmation, keyboard
+// shortcuts and switching themes without a reload.
 (function () {
   "use strict";
 
@@ -225,6 +225,33 @@
     selectAll.addEventListener("change", function () {
       rowChecks().forEach(function (box) { box.checked = selectAll.checked; });
       updateSelection();
+    });
+  }
+
+  // Switch themes in place, so selected groupings and the scroll position are
+  // kept. The order matches nextTheme on the server.
+  var nextThemes = { system: "light", light: "dark", dark: "system" };
+  var themeForm = document.querySelector("[data-theme-form]");
+  var themeButton = document.querySelector("[data-theme-button]");
+  if (themeForm && themeButton && window.fetch && window.URLSearchParams) {
+    themeForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var theme = themeButton.value;
+      var next = nextThemes[theme];
+      var label = "Theme: " + theme + ". Switch to " + next;
+      document.documentElement.setAttribute("data-theme", theme);
+      themeButton.value = next;
+      themeButton.title = label;
+      themeButton.setAttribute("aria-label", label);
+      // The response is a redirect to a page this one does not need. If the
+      // request fails, the theme still applies until the next page.
+      fetch(themeForm.getAttribute("action"), {
+        method: "POST",
+        body: new URLSearchParams({ theme: theme }),
+        credentials: "same-origin",
+        redirect: "manual",
+        keepalive: true
+      }).catch(function () {});
     });
   }
 
