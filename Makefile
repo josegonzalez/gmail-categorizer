@@ -1,4 +1,4 @@
-.PHONY: build test coverage lint clean run
+.PHONY: build test coverage lint clean run screenshots
 
 BINARY_NAME=gmail-categorizer
 BUILD_DIR=bin
@@ -24,6 +24,10 @@ run: build
 
 install:
 	go install ./cmd/gmail-categorizer
+
+# Regenerate the README screenshots from sample mail (needs Chrome)
+screenshots:
+	go run ./scripts/screenshots
 
 # Development helpers
 fmt:

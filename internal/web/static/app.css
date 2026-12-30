@@ -1,25 +1,33 @@
+/* Each color is light-dark(light, dark). color-scheme picks the side, and also
+   themes scrollbars and form controls: the system setting decides unless the
+   theme button has forced one. */
 :root {
-  --text: #1f2329;
-  --text-2: #3c434c;
-  --muted: #5f6670;
-  --disabled: #8a9099;
-  --border: #e3e6eb;
-  --border-soft: #eef0f3;
-  --control-border: #d5d9df;
-  --hover: #f4f6fa;
-  --button-hover: #eef1f5;
-  --selected: #eef3ff;
-  --focus-row: #f4f6fa;
-  --accent: #2f5fd0;
-  --accent-hover: #1f449e;
-  --badge-bg: #fff1de;
-  --badge-text: #7a3d00;
-  --flash-bg: #eaf1ff;
-  --flash-text: #1f3d80;
-  --error: #b42318;
-  --bg: #ffffff;
+  color-scheme: light dark;
+  --text: light-dark(#1f2329, #e6e8eb);
+  --text-2: light-dark(#3c434c, #c3c8d0);
+  --muted: light-dark(#5f6670, #9aa2ad);
+  --disabled: light-dark(#8a9099, #7b838e);
+  --border: light-dark(#e3e6eb, #333941);
+  --border-soft: light-dark(#eef0f3, #262b32);
+  --control-border: light-dark(#d5d9df, #444b55);
+  --hover: light-dark(#f4f6fa, #1f242b);
+  --button-hover: light-dark(#eef1f5, #2a3038);
+  --selected: light-dark(#eef3ff, #1f2c4a);
+  --focus-row: light-dark(#f4f6fa, #1f242b);
+  --accent: light-dark(#2f5fd0, #8ab0ff);
+  --accent-hover: light-dark(#1f449e, #adc8ff);
+  --badge-bg: light-dark(#fff1de, #43290b);
+  --badge-text: light-dark(#7a3d00, #ffc98a);
+  --flash-bg: light-dark(#eaf1ff, #1b2a4a);
+  --flash-text: light-dark(#1f3d80, #bcd2ff);
+  --error: light-dark(#b42318, #ff9a8f);
+  --bg: light-dark(#ffffff, #16191d);
+  --on-accent: light-dark(#ffffff, #10203f);
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 * { box-sizing: border-box; }
 
@@ -101,6 +109,12 @@ main { flex: 1; }
 .icon-button.disabled { color: var(--disabled); cursor: default; }
 .icon-button.disabled:hover { background: transparent; }
 .text-button[aria-disabled="true"] { color: var(--disabled); }
+
+/* The theme button shows the icon of the current theme. */
+.theme-icon { display: none; }
+[data-theme="system"] [data-theme-icon="system"],
+[data-theme="light"] [data-theme-icon="light"],
+[data-theme="dark"] [data-theme-icon="dark"] { display: block; }
 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -186,7 +200,7 @@ main { flex: 1; }
   text-decoration: none;
 }
 .segmented a:hover { background: var(--button-hover); }
-.segmented a.active { color: #ffffff; background: var(--accent); }
+.segmented a.active { color: var(--on-accent); background: var(--accent); }
 
 .summary,
 .muted { font-size: 13px; color: var(--muted); }
@@ -362,6 +376,8 @@ select {
   height: 70vh;
   border: 1px solid var(--border);
   border-radius: 8px;
+  /* Mail is written for a white page, so it stays light in both themes. */
+  color-scheme: light;
   background: #ffffff;
 }
 
@@ -392,6 +408,8 @@ select {
   .summary,
   .shortcuts { display: none; }
   .pill-button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; }
+
+  .topbar .icon-button { min-width: 44px; min-height: 44px; }
 
   .toolbar { padding: 6px 12px; }
   .flash,
@@ -424,11 +442,11 @@ select {
     z-index: 2;
     min-height: 48px;
     border-radius: 24px;
-    color: #ffffff;
+    color: var(--on-accent);
     background: var(--accent);
     font-weight: 500;
   }
-  .has-selection .archive-button:hover { color: #ffffff; background: var(--accent-hover); }
+  .has-selection .archive-button:hover { color: var(--on-accent); background: var(--accent-hover); }
   .has-selection main { padding-bottom: 80px; }
 
   .messages a {

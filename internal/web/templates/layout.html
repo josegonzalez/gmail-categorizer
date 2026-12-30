@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="{{.Theme}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,6 +20,14 @@
   </a>
   <div class="topbar-end">
     {{if .Username}}<span class="account">{{.Username}}</span>{{end}}
+    <form method="post" action="/theme" class="inline-form" data-theme-form>
+      <input type="hidden" name="return" value="{{.ReturnPath}}">
+      <button class="icon-button" type="submit" name="theme" value="{{.NextTheme}}" aria-label="Theme: {{.Theme}}. Switch to {{.NextTheme}}" title="Theme: {{.Theme}}. Switch to {{.NextTheme}}" data-theme-button>
+        <svg class="theme-icon" data-theme-icon="system" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8"></path><path d="M12 16v4"></path></svg>
+        <svg class="theme-icon" data-theme-icon="light" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
+        <svg class="theme-icon" data-theme-icon="dark" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"></path></svg>
+      </button>
+    </form>
     <form method="post" action="/refresh" class="inline-form">
       {{block "refresh-filter" .}}{{end}}
       <button class="pill-button" type="submit" aria-label="Refresh">
