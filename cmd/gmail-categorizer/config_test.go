@@ -43,6 +43,7 @@ func TestConfigGenerate_Defaults(t *testing.T) {
 	assert.Equal(t, `imap:
   server: imap.gmail.com
   port: 993
+  keychain: false
   timeout: 30s
   mailbox: INBOX
 output:
@@ -63,6 +64,7 @@ web:
 func TestConfigGenerate_AllFlags(t *testing.T) {
 	out, err := generateConfig(t,
 		"-u", "you@example.com",
+		"-k",
 		"-m", "[Gmail]/All Mail",
 		"--server", "imap.example.com",
 		"--port", "1993",
@@ -82,6 +84,7 @@ func TestConfigGenerate_AllFlags(t *testing.T) {
 			Server:   "imap.example.com",
 			Port:     1993,
 			Username: "you@example.com",
+			Keychain: true,
 			Timeout:  90 * time.Second,
 			Mailbox:  "[Gmail]/All Mail",
 		},

@@ -185,6 +185,13 @@ GMAIL_CATEGORIZER_IMAP_PASSWORD="your-app-password" gmail-categorizer stats -u y
 gmail-categorizer stats -u your-email@gmail.com --delete-keychain
 ```
 
+To use the keychain without passing `--keychain` each time, set `imap.keychain: true` in the config file or `GMAIL_CATEGORIZER_IMAP_KEYCHAIN=true` in the environment. `--keychain=false` turns it off for a single run. While it is on, a password given another way, such as by flag or environment variable, is saved to the keychain.
+
+```bash
+gmail-categorizer config generate -u your-email@gmail.com -k > ~/gmail-categorizer.yaml
+gmail-categorizer web
+```
+
 The keychain feature uses:
 - **macOS**: Keychain Access
 - **Windows**: Windows Credential Manager
@@ -239,6 +246,7 @@ Mailboxes command flags:
 Config generate command flags:
 ```
   -u, --username string         Gmail username/email address
+  -k, --keychain                set imap.keychain, so commands use the OS keychain without --keychain
   -m, --mailbox string          mailbox to analyze (default "INBOX")
       --server string           IMAP server (default "imap.gmail.com")
       --port int                IMAP port (default 993)
@@ -283,6 +291,8 @@ Create it by hand or with [`config generate`](#config-generate-command):
 imap:
   username: your-email@gmail.com
   # password: set via env var or stdin for security
+  # Store the password in, and read it from, the OS keychain (default: false)
+  keychain: true
   mailbox: INBOX
   # How long to wait for the server when connecting, logging in or
   # selecting a mailbox (default: 30s)

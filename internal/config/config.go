@@ -24,10 +24,12 @@ type Config struct {
 
 // IMAPConfig contains IMAP connection settings.
 type IMAPConfig struct {
-	Server   string        `mapstructure:"server" yaml:"server"`
-	Port     int           `mapstructure:"port" yaml:"port"`
-	Username string        `mapstructure:"username" yaml:"username,omitempty"`
-	Password string        `mapstructure:"password" yaml:"-"`
+	Server   string `mapstructure:"server" yaml:"server"`
+	Port     int    `mapstructure:"port" yaml:"port"`
+	Username string `mapstructure:"username" yaml:"username,omitempty"`
+	Password string `mapstructure:"password" yaml:"-"`
+	// Keychain stores the password in, and reads it from, the OS keychain.
+	Keychain bool          `mapstructure:"keychain" yaml:"keychain"`
 	Timeout  time.Duration `mapstructure:"timeout" yaml:"timeout"`
 	Mailbox  string        `mapstructure:"mailbox" yaml:"mailbox"`
 }
@@ -79,6 +81,7 @@ func SetDefaults(v *viper.Viper) {
 	// IMAP defaults
 	v.SetDefault("imap.server", "imap.gmail.com")
 	v.SetDefault("imap.port", 993)
+	v.SetDefault("imap.keychain", false)
 	v.SetDefault("imap.timeout", "30s")
 	v.SetDefault("imap.mailbox", "INBOX")
 
@@ -108,6 +111,7 @@ func Load(v *viper.Viper, configPath string) (*Config, error) {
 	// Explicitly bind environment variables for nested keys
 	v.BindEnv("imap.username")
 	v.BindEnv("imap.password")
+	v.BindEnv("imap.keychain")
 	v.BindEnv("imap.server")
 	v.BindEnv("imap.port")
 	v.BindEnv("imap.mailbox")

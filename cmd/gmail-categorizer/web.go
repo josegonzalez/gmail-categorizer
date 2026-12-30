@@ -21,7 +21,6 @@ import (
 
 // Web command variables
 var (
-	webUseKeychain    bool
 	webDeleteKeychain bool
 )
 
@@ -38,7 +37,7 @@ func newWebCmd() *cobra.Command {
 	cmd.Flags().StringP("password", "p", "", "Gmail app password (prefer stdin or env var)")
 
 	// Keychain flags
-	cmd.Flags().BoolVarP(&webUseKeychain, "keychain", "k", false, "Use OS keychain to store/retrieve password")
+	cmd.Flags().BoolP("keychain", "k", false, "Use OS keychain to store/retrieve password")
 	cmd.Flags().BoolVar(&webDeleteKeychain, "delete-keychain", false, "Delete stored password from keychain and exit")
 
 	// Server flags
@@ -61,7 +60,7 @@ func runWeb(cmd *cobra.Command, args []string) error {
 		return handleDeleteKeychain(cfg.IMAP.Username)
 	}
 
-	if err := resolvePassword(cfg, webUseKeychain); err != nil {
+	if err := resolvePassword(cfg, cfg.IMAP.Keychain); err != nil {
 		return err
 	}
 

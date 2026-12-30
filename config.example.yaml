@@ -15,6 +15,10 @@ imap:
   #   - Interactive prompt (leave this commented out)
   # password: your-16-char-app-password
 
+  # Store the password in, and read it from, the OS keychain (default: false).
+  # Same as passing --keychain to every command.
+  keychain: false
+
   # Mailbox to analyze (default: INBOX)
   # For all mail: "[Gmail]/All Mail"
   mailbox: INBOX

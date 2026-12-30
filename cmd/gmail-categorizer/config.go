@@ -12,6 +12,7 @@ import (
 // configFlagKeys maps config generate flags to the config keys they set.
 var configFlagKeys = map[string]string{
 	"username":      "imap.username",
+	"keychain":      "imap.keychain",
 	"mailbox":       "imap.mailbox",
 	"server":        "imap.server",
 	"port":          "imap.port",
@@ -54,6 +55,7 @@ never included; provide it via the keychain, an environment variable or the prom
 
 	// IMAP flags
 	cmd.Flags().StringP("username", "u", "", "Gmail username/email address")
+	cmd.Flags().BoolP("keychain", "k", defaults.GetBool("imap.keychain"), "Set imap.keychain, so commands use the OS keychain without --keychain")
 	cmd.Flags().StringP("mailbox", "m", defaults.GetString("imap.mailbox"), "Mailbox to analyze")
 	cmd.Flags().String("server", defaults.GetString("imap.server"), "IMAP server")
 	cmd.Flags().Int("port", defaults.GetInt("imap.port"), "IMAP port")

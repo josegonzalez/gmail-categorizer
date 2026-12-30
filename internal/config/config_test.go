@@ -65,6 +65,15 @@ func TestLoad_EnvOverrides(t *testing.T) {
 	assert.Equal(t, "json", cfg.Output.Format)
 }
 
+func TestLoad_KeychainEnvOverride(t *testing.T) {
+	t.Setenv("GMAIL_CATEGORIZER_IMAP_KEYCHAIN", "true")
+
+	cfg, err := Load(viper.New(), "")
+
+	require.NoError(t, err)
+	assert.True(t, cfg.IMAP.Keychain)
+}
+
 func TestLoad_ConfigFile(t *testing.T) {
 	// Create temporary config file
 	tmpDir := t.TempDir()
@@ -160,6 +169,7 @@ func TestWriteYAML_RoundTrip(t *testing.T) {
 			Port:     1993,
 			Username: "you@example.com",
 			Password: "secret123",
+			Keychain: true,
 			Timeout:  30 * time.Second,
 			Mailbox:  "[Gmail]/All Mail",
 		},
