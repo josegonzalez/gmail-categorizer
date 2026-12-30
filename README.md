@@ -98,7 +98,7 @@ Groupings view keys:
 
 In the messages view, `enter` opens the highlighted message, `s` cycles the sort order (messages with the same subject are newest first), `a` archives the grouping and `esc` goes back. In the message view, `↑`/`↓`/`pgup`/`pgdn` scroll the body, `a` archives the grouping and `esc` goes back to the messages. Message bodies are fetched without marking them as read; HTML-only messages are shown as plain text.
 
-When archiving, emails are moved to `automated/<local_part>` folders based on the grouping address. For example, emails grouped under `notifications@example.com` are archived to the `automated/notifications` folder.
+When archiving, emails are moved to `automated/<local_part>` folders based on the grouping address. For example, emails grouped under `notifications@example.com` are archived to the `automated/notifications` folder. Groupings made by sender are archived to a folder named after the sender's domain, without subdomains: both `alerts@monitor.com` and `alerts@mail.monitor.co.uk` go to `automated/monitor`.
 
 ### Web Command
 
@@ -329,7 +329,9 @@ web:
 
 ## Special Address Handling
 
-For catch-all inboxes, emails to certain addresses (like admin@, hi@, email@) are grouped by sender instead of recipient. This helps identify who is sending emails to these generic addresses.
+For catch-all inboxes, emails to certain addresses (like admin@, hi@, email@) are grouped by sender instead of recipient. This helps identify who is sending emails to these generic addresses. Set the list with `special.group_by_from` in the config file.
+
+`triage` and `web` give each sender its own grouping, using the first recipient of each message. They also group mail by sender when the sender's own address is on the list, such as `admin@company.com`, whichever address it was sent to. `stats` only looks at recipients.
 
 Example output:
 

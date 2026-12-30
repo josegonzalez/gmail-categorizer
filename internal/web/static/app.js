@@ -85,8 +85,8 @@
       var noun = checked.length === 1 ? "grouping" : "groupings";
       return window.confirm("Archive " + checked.length + " " + noun + "?");
     }
-    var address = form.querySelector("input[name=address]");
-    return window.confirm("Archive every message in " + (address ? address.value : "this grouping") + "?");
+    var grouping = form.querySelector("[data-address]");
+    return window.confirm("Archive every message in " + (grouping ? grouping.getAttribute("data-address") : "this grouping") + "?");
   }
 
   // Archive progress. With fetch and streams available, the archive form is

@@ -30,6 +30,8 @@ type groupingsPage struct {
 }
 
 type groupingRow struct {
+	// ID identifies the grouping in URLs and forms; Address is for display.
+	ID       string
 	Address  string
 	URL      string
 	Count    int
@@ -53,6 +55,8 @@ type flashView struct {
 // groupingPage lists the messages in one grouping.
 type groupingPage struct {
 	layout
+	// ID identifies the grouping in URLs and forms; Address is for display.
+	ID          string
 	Address     string
 	Count       int
 	Folder      string

@@ -57,8 +57,8 @@ func TestArchive_ProgressStream(t *testing.T) {
 	env := newTestEnv(t, client)
 
 	rec, events := env.postProgress(t, url.Values{
-		"address": {"updates@example.com", "receipts@example.com"},
-		"filter":  {"by-sender"},
+		"grouping": {"updates@example.com", "receipts@example.com"},
+		"filter":   {"by-sender"},
 	})
 
 	require.Equal(t, http.StatusOK, rec.Code)
@@ -99,7 +99,7 @@ func TestArchive_ProgressStream_PartialFailureKeepsRemainder(t *testing.T) {
 	client := &mockClient{messages: bigInbox(60), failMoveCall: 2}
 	env := newTestEnv(t, client)
 
-	rec, events := env.postProgress(t, url.Values{"address": {"updates@example.com"}})
+	rec, events := env.postProgress(t, url.Values{"grouping": {"updates@example.com"}})
 
 	require.Equal(t, http.StatusOK, rec.Code)
 	assert.Equal(t, "done", events[len(events)-1].Type)
@@ -120,7 +120,7 @@ func TestArchive_ProgressStream_PartialFailureKeepsRemainder(t *testing.T) {
 func TestArchive_ProgressStream_NothingToArchive(t *testing.T) {
 	env := defaultEnv(t)
 
-	rec, events := env.postProgress(t, url.Values{"address": {"gone@example.com"}})
+	rec, events := env.postProgress(t, url.Values{"grouping": {"gone@example.com"}})
 
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.Len(t, events, 1)
@@ -138,7 +138,7 @@ func TestArchive_ProgressStream_ErrorBeforeArchivingIsAPage(t *testing.T) {
 		return nil, nil, errors.New("login failed")
 	}
 
-	rec, _ := env.postProgressRaw(t, url.Values{"address": {"receipts@example.com"}})
+	rec, _ := env.postProgressRaw(t, url.Values{"grouping": {"receipts@example.com"}})
 
 	assert.Equal(t, http.StatusBadGateway, rec.Code)
 	assert.Contains(t, rec.Header().Get("Content-Type"), "text/html")
@@ -158,7 +158,7 @@ func (e *testEnv) postProgressRaw(t *testing.T, form url.Values) (*httptest.Resp
 func TestArchive_WithoutProgressStillRedirects(t *testing.T) {
 	env := defaultEnv(t)
 
-	rec := env.post(t, "/archive", url.Values{"address": {"receipts@example.com"}})
+	rec := env.post(t, "/archive", url.Values{"grouping": {"receipts@example.com"}})
 
 	assert.Equal(t, http.StatusSeeOther, rec.Code)
 	assert.Equal(t, "/", rec.Header().Get("Location"))

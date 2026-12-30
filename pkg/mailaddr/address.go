@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/mail"
 	"strings"
+
+	"golang.org/x/net/publicsuffix"
 )
 
 // Address represents a parsed email address.
@@ -93,4 +95,19 @@ func Domain(addr string) string {
 		return ""
 	}
 	return addr[atIdx+1:]
+}
+
+// DomainName extracts the name an address's domain was registered under,
+// without subdomains or the public suffix: "monitor" for both
+// alerts@monitor.com and alerts@mail.monitor.co.uk. It returns an empty string
+// if the address has no domain.
+func DomainName(addr string) string {
+	domain := strings.Trim(strings.ToLower(Domain(addr)), ".")
+	// This fails when the domain is itself a public suffix, such as github.io.
+	// Its first label is then the closest thing to a name.
+	if registered, err := publicsuffix.EffectiveTLDPlusOne(domain); err == nil {
+		domain = registered
+	}
+	name, _, _ := strings.Cut(domain, ".")
+	return name
 }

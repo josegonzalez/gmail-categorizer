@@ -42,9 +42,11 @@ output:
   limit: 0
 
 special:
-  # Addresses that trigger grouping by sender instead of recipient
+  # Mail sent to these addresses is grouped by sender instead of recipient.
   # Useful for catch-all inboxes where certain addresses receive
-  # emails from many different senders
+  # emails from many different senders.
+  # triage and web also group mail from senders with these names, and archive
+  # each sender to a folder named after its domain.
   group_by_from:
     - admin@
     - hi@
