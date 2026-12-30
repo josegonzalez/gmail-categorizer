@@ -271,7 +271,13 @@ export GMAIL_CATEGORIZER_WEB_LISTEN="127.0.0.1:8080"
 
 ### Config File
 
-Create `~/gmail-categorizer.yaml` or `./gmail-categorizer.yaml`, either by hand or with [`config generate`](#config-generate-command):
+The first of these files that exists is used, unless `--config` names another one:
+
+1. `~/gmail-categorizer.yaml`
+2. `$XDG_CONFIG_HOME/gmail-categorizer.yaml`, or `~/.config/gmail-categorizer.yaml` if `XDG_CONFIG_HOME` is not set
+3. `./gmail-categorizer.yaml`
+
+Create it by hand or with [`config generate`](#config-generate-command):
 
 ```yaml
 imap:
